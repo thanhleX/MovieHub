@@ -1,0 +1,724 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== ENUMS ====================
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+}
+
+enum EmailTokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+enum MovieType {
+  MOVIE
+  SERIES
+  SPECIAL
+}
+
+enum VideoSourceType {
+  EMBED
+  EXTERNAL_URL
+  CLOUDFLARE_STREAM
+}
+
+enum CloudflareVideoStatus {
+  PENDING
+  PROCESSING
+  READY
+  ERROR
+}
+
+enum ReactionType {
+  LIKE
+  LOVE
+  HAHA
+  WOW
+  SAD
+  ANGRY
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+}
+
+enum ParticipantRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  FILE
+  SYSTEM
+}
+
+enum MessageStatus {
+  SENT
+  DELIVERED
+  READ
+}
+
+enum AttachmentType {
+  IMAGE
+  VIDEO
+  FILE
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  REJECTED
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  INAPPROPRIATE
+  SPOILER
+  OTHER
+}
+
+enum ReportTargetType {
+  MOVIE_COMMENT
+  FORUM_THREAD
+  FORUM_POST
+}
+
+enum ModerationAction {
+  HIDE_CONTENT
+  DELETE_CONTENT
+  RESTORE_CONTENT
+  WARN_USER
+  SUSPEND_USER
+  REJECT_REPORT
+}
+
+enum NotificationType {
+  MOVIE_COMMENT_REPLY
+  MOVIE_COMMENT_REACTION
+  FORUM_POST_REPLY
+  FORUM_REACTION
+  NEW_MESSAGE
+  CONTENT_MODERATED
+  REPORT_RESOLVED
+  SYSTEM
+}
+
+// ==================== AUTH & USERS ====================
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  username        String    @unique
+  displayName     String
+  avatarUrl       String?
+  role            Role      @default(USER)
+  isEmailVerified Boolean   @default(false)
+  emailVerifiedAt DateTime?
+  suspendedUntil  DateTime?
+  suspendReason   String?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  authAccounts            AuthAccount[]
+  refreshTokens           RefreshToken[]
+  emailTokens             EmailToken[]
+  ratings                 Rating[]
+  favorites               Favorite[]
+  watchHistories          WatchHistory[]
+  movieComments           MovieComment[]
+  movieCommentReactions   MovieCommentReaction[]
+  forumThreads            ForumThread[]
+  forumPosts              ForumPost[]
+  forumReactions          ForumReaction[]
+  conversationMemberships ConversationParticipant[]
+  sentMessages            Message[]
+  messageReadReceipts     MessageReadReceipt[]
+  notifications           Notification[]            @relation("NotificationRecipient")
+  triggeredNotifications  Notification[]            @relation("NotificationActor")
+  reportsSubmitted        Report[]                  @relation("ReportReporter")
+  reportsResolved         Report[]                  @relation("ReportResolver")
+  moderationLogsAsMod     ModerationLog[]           @relation("ModerationActor")
+  moderationLogsTarget    ModerationLog[]           @relation("ModerationTargetUser")
+
+  @@index([role])
+  @@index([createdAt])
+}
+
+model AuthAccount {
+  id                String       @id @default(cuid())
+  userId            String
+  provider          AuthProvider
+  providerAccountId String
+  passwordHash      String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@unique([userId, provider])
+  @@index([userId])
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  familyId  String
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+}
+
+model EmailToken {
+  id        String         @id @default(cuid())
+  userId    String
+  type      EmailTokenType
+  tokenHash String         @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+}
+
+// ==================== FRANCHISE, MOVIE, SEASON & VIDEO ====================
+
+model Franchise {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?  @db.Text
+  posterUrl   String?
+  bannerUrl   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  movies       Movie[]
+  forumThreads ForumThread[]
+}
+
+model Genre {
+  id        String       @id @default(cuid())
+  name      String       @unique
+  slug      String       @unique
+  tmdbId    Int?         @unique
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  movies MovieGenre[]
+}
+
+model Movie {
+  id             String    @id @default(cuid())
+  franchiseId    String?
+  franchiseOrder Int?
+  tmdbId         Int?      @unique
+  type           MovieType @default(MOVIE)
+  title          String
+  originalTitle  String?
+  slug           String    @unique
+  overview       String?   @db.Text
+  posterUrl      String?
+  backdropUrl    String?
+  trailerUrl     String?
+  releaseYear    Int?
+  durationMins   Int?
+  country        String?
+  cast           Json?
+  isFeatured     Boolean   @default(false)
+  isPublished    Boolean   @default(true)
+  viewCount      Int       @default(0)
+  avgRating      Float     @default(0)
+  ratingCount    Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  franchise      Franchise?     @relation(fields: [franchiseId], references: [id], onDelete: SetNull)
+  genres         MovieGenre[]
+  seasons        Season[]
+  episodes       Episode[]
+  ratings        Rating[]
+  favorites      Favorite[]
+  watchHistories WatchHistory[]
+  comments       MovieComment[]
+  forumThreads   ForumThread[]
+
+  @@index([franchiseId, franchiseOrder])
+  @@index([type, isPublished, createdAt])
+  @@index([releaseYear])
+  @@index([isFeatured, isPublished])
+  @@index([avgRating])
+}
+
+model MovieGenre {
+  movieId String
+  genreId String
+
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  genre Genre @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([movieId, genreId])
+  @@index([genreId])
+}
+
+model Season {
+  id           String   @id @default(cuid())
+  movieId      String
+  seasonNumber Int
+  title        String
+  overview     String?  @db.Text
+  posterUrl    String?
+  releaseYear  Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  movie    Movie     @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  episodes Episode[]
+
+  @@unique([movieId, seasonNumber])
+  @@index([movieId])
+}
+
+model Episode {
+  id            String   @id @default(cuid())
+  movieId       String
+  seasonId      String?
+  episodeNumber Int      @default(1)
+  title         String
+  slug          String
+  description   String?  @db.Text
+  thumbnailUrl  String?
+  durationMins  Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  movie          Movie          @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  season         Season?        @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  videoSources   VideoSource[]
+  watchHistories WatchHistory[]
+  comments       MovieComment[]
+  forumThreads   ForumThread[]
+
+  @@unique([movieId, slug])
+  @@index([movieId, seasonId, episodeNumber])
+}
+
+model VideoSource {
+  id                 String                 @id @default(cuid())
+  episodeId          String
+  label              String
+  type               VideoSourceType
+  url                String?
+  cloudflareVideoUid String?                @unique
+  cloudflareStatus   CloudflareVideoStatus?
+  isActive           Boolean                @default(true)
+  sortOrder          Int                    @default(0)
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  episode Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  @@index([episodeId, isActive, sortOrder])
+}
+
+// ==================== MOVIE INTERACTIONS ====================
+
+model Rating {
+  id        String   @id @default(cuid())
+  userId    String
+  movieId   String
+  score     Int
+  review    String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+  @@index([movieId, createdAt])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  movieId   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+  @@index([userId, createdAt])
+}
+
+model WatchHistory {
+  id              String   @id @default(cuid())
+  userId          String
+  movieId         String
+  episodeId       String
+  progressSeconds Int      @default(0)
+  durationSeconds Int      @default(0)
+  completed       Boolean  @default(false)
+  lastWatchedAt   DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie   Movie   @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  episode Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, episodeId])
+  @@index([userId, lastWatchedAt])
+  @@index([userId, movieId])
+}
+
+// ==================== MOVIE COMMENTS ====================
+
+model MovieComment {
+  id            String    @id @default(cuid())
+  authorId      String
+  movieId       String?
+  episodeId     String?
+  parentId      String?
+  content       String    @db.Text
+  isEdited      Boolean   @default(false)
+  editedAt      DateTime?
+  isHidden      Boolean   @default(false)
+  deletedAt     DateTime?
+  reactionCount Int       @default(0)
+  replyCount    Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  author    User                   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  movie     Movie?                 @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  episode   Episode?               @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  parent    MovieComment?          @relation("MovieCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   MovieComment[]         @relation("MovieCommentReplies")
+  reactions MovieCommentReaction[]
+  reports   Report[]
+
+  @@index([movieId, parentId, isHidden, deletedAt, createdAt])
+  @@index([episodeId, parentId, isHidden, deletedAt, createdAt])
+  @@index([authorId, createdAt])
+}
+
+model MovieCommentReaction {
+  id        String       @id @default(cuid())
+  commentId String
+  userId    String
+  type      ReactionType @default(LIKE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  comment MovieComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+  @@index([commentId, type])
+}
+
+// ==================== VOZ-STYLE FORUM ====================
+
+model ForumCategory {
+  id          String   @id @default(cuid())
+  parentId    String?
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  threadCount Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  parent   ForumCategory?  @relation("ForumSubCategories", fields: [parentId], references: [id], onDelete: SetNull)
+  children ForumCategory[] @relation("ForumSubCategories")
+  threads  ForumThread[]
+
+  @@index([parentId, sortOrder])
+}
+
+model ForumThread {
+  id            String    @id @default(cuid())
+  categoryId    String
+  authorId      String
+  franchiseId   String?
+  movieId       String?
+  episodeId     String?
+  title         String
+  slug          String    @unique
+  content       String    @db.Text
+  isPinned      Boolean   @default(false)
+  isLocked      Boolean   @default(false)
+  isEdited      Boolean   @default(false)
+  editedAt      DateTime?
+  isHidden      Boolean   @default(false)
+  deletedAt     DateTime?
+  viewCount     Int       @default(0)
+  postCount     Int       @default(0)
+  reactionCount Int       @default(0)
+  lastPostAt    DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  category  ForumCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  author    User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  franchise Franchise?      @relation(fields: [franchiseId], references: [id], onDelete: SetNull)
+  movie     Movie?          @relation(fields: [movieId], references: [id], onDelete: SetNull)
+  episode   Episode?        @relation(fields: [episodeId], references: [id], onDelete: SetNull)
+  posts     ForumPost[]
+  reactions ForumReaction[]
+  reports   Report[]
+
+  @@index([categoryId, isPinned, isHidden, deletedAt, lastPostAt])
+  @@index([franchiseId, isHidden, deletedAt])
+  @@index([movieId, isHidden, deletedAt])
+  @@index([episodeId, isHidden, deletedAt])
+  @@index([authorId, createdAt])
+  @@index([reactionCount, createdAt])
+}
+
+model ForumPost {
+  id            String    @id @default(cuid())
+  threadId      String
+  authorId      String
+  parentId      String?
+  quotePostId   String?
+  content       String    @db.Text
+  isEdited      Boolean   @default(false)
+  editedAt      DateTime?
+  isHidden      Boolean   @default(false)
+  deletedAt     DateTime?
+  reactionCount Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  thread    ForumThread     @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author    User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent    ForumPost?      @relation("ForumPostReplies", fields: [parentId], references: [id], onDelete: SetNull)
+  replies   ForumPost[]     @relation("ForumPostReplies")
+  quotePost ForumPost?      @relation("ForumPostQuotes", fields: [quotePostId], references: [id], onDelete: SetNull)
+  quotedBy  ForumPost[]     @relation("ForumPostQuotes")
+  reactions ForumReaction[]
+  reports   Report[]
+
+  @@index([threadId, isHidden, deletedAt, createdAt])
+  @@index([authorId, createdAt])
+  @@index([parentId])
+}
+
+model ForumReaction {
+  id        String       @id @default(cuid())
+  userId    String
+  threadId  String?
+  postId    String?
+  type      ReactionType @default(LIKE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  thread ForumThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  post   ForumPost?   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, threadId])
+  @@unique([userId, postId])
+  @@index([threadId, type])
+  @@index([postId, type])
+}
+
+// ==================== MESSENGER ====================
+
+model Conversation {
+  id            String           @id @default(cuid())
+  type          ConversationType @default(DIRECT)
+  title         String?
+  avatarUrl     String?
+  directKey     String?          @unique
+  createdById   String?
+  lastMessageAt DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@index([lastMessageAt])
+}
+
+model ConversationParticipant {
+  id                String          @id @default(cuid())
+  conversationId    String
+  userId            String
+  role              ParticipantRole @default(MEMBER)
+  lastReadMessageId String?
+  lastReadAt        DateTime?
+  mutedUntil        DateTime?
+  joinedAt          DateTime        @default(now())
+  leftAt            DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, leftAt])
+}
+
+model Message {
+  id             String        @id @default(cuid())
+  conversationId String
+  senderId       String
+  type           MessageType   @default(TEXT)
+  content        String?       @db.Text
+  replyToId      String?
+  status         MessageStatus @default(SENT)
+  isEdited       Boolean       @default(false)
+  editedAt       DateTime?
+  deletedAt      DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  conversation Conversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User                 @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  replyTo      Message?             @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies      Message[]            @relation("MessageReplies")
+  attachments  MessageAttachment[]
+  readReceipts MessageReadReceipt[]
+
+  @@index([conversationId, createdAt])
+  @@index([senderId, createdAt])
+}
+
+model MessageAttachment {
+  id        String         @id @default(cuid())
+  messageId String
+  type      AttachmentType
+  url       String
+  fileName  String
+  mimeType  String
+  sizeBytes Int
+  width     Int?
+  height    Int?
+  createdAt DateTime       @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+}
+
+model MessageReadReceipt {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  readAt    DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId, readAt])
+}
+
+// ==================== NOTIFICATIONS, REPORTS & MODERATION ====================
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  actorId   String?
+  type      NotificationType
+  title     String
+  message   String
+  link      String?
+  metadata  Json?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user  User  @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model Report {
+  id             String           @id @default(cuid())
+  reporterId     String
+  targetType     ReportTargetType
+  movieCommentId String?
+  forumThreadId  String?
+  forumPostId    String?
+  reason         ReportReason
+  description    String?          @db.Text
+  status         ReportStatus     @default(PENDING)
+  resolvedById   String?
+  resolutionNote String?          @db.Text
+  resolvedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  reporter     User            @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy   User?           @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  movieComment MovieComment?   @relation(fields: [movieCommentId], references: [id], onDelete: Cascade)
+  forumThread  ForumThread?    @relation(fields: [forumThreadId], references: [id], onDelete: Cascade)
+  forumPost    ForumPost?      @relation(fields: [forumPostId], references: [id], onDelete: Cascade)
+  logs         ModerationLog[]
+
+  @@unique([reporterId, movieCommentId])
+  @@unique([reporterId, forumThreadId])
+  @@unique([reporterId, forumPostId])
+  @@index([status, createdAt])
+  @@index([targetType, status])
+}
+
+model ModerationLog {
+  id           String            @id @default(cuid())
+  moderatorId  String
+  targetUserId String?
+  reportId     String?
+  targetType   ReportTargetType?
+  targetId     String?
+  action       ModerationAction
+  reason       String?           @db.Text
+  metadata     Json?
+  createdAt    DateTime          @default(now())
+
+  moderator  User    @relation("ModerationActor", fields: [moderatorId], references: [id], onDelete: Restrict)
+  targetUser User?   @relation("ModerationTargetUser", fields: [targetUserId], references: [id], onDelete: SetNull)
+  report     Report? @relation(fields: [reportId], references: [id], onDelete: SetNull)
+
+  @@index([moderatorId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([reportId])
+}

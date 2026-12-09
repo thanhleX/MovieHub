@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: moviehub-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-moviehub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-moviehub_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-moviehub}
+    ports:
+      - '5432:5432'
+    volumes:
+      - moviehub_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-moviehub} -d ${POSTGRES_DB:-moviehub}']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: moviehub-mailpit
+    restart: unless-stopped
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
+volumes:
+  moviehub_pgdata:
