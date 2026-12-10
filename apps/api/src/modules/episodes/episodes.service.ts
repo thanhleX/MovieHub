@@ -1,5 +1,12 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { EpisodeDetailDto, EpisodeSummaryDto, ErrorCode, MovieType, VideoSourceType } from '@moviehub/shared';
+import {
+  CloudflareVideoStatus,
+  EpisodeDetailDto,
+  EpisodeSummaryDto,
+  ErrorCode,
+  MovieType,
+  VideoSourceType,
+} from '@moviehub/shared';
 import { randomBytes } from 'crypto';
 import { AppException } from '../../common/exceptions/app.exception';
 import { slugify } from '../../common/utils/slug.util';
@@ -86,7 +93,13 @@ export class EpisodesService {
         label: vs.label,
         type: vs.type as VideoSourceType,
         url: vs.url,
+        playbackUrl:
+          vs.url ??
+          (vs.cloudflareVideoUid
+            ? `https://videodelivery.net/${vs.cloudflareVideoUid}/manifest/video.m3u8`
+            : null),
         cloudflareVideoUid: vs.cloudflareVideoUid,
+        cloudflareStatus: vs.cloudflareStatus as CloudflareVideoStatus | null,
         isActive: vs.isActive,
         sortOrder: vs.sortOrder,
       })),

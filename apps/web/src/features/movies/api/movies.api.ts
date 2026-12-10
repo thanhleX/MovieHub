@@ -1,21 +1,27 @@
 import {
+  CloudflareUploadInitDto,
+  CreateCloudflareUploadInput,
   CreateEpisodeInput,
   CreateFranchiseInput,
   CreateGenreInput,
   CreateMovieInput,
   CreateSeasonInput,
+  CreateVideoSourceInput,
   EpisodeDetailDto,
   EpisodeSummaryDto,
   FranchiseDetailDto,
   FranchiseSummaryDto,
   GenreDto,
+  ImportTmdbMovieInput,
   MovieDetailDto,
   MovieFilterQueryInput,
   MovieSummaryDto,
   PaginationMeta,
+  TmdbSearchResultDto,
   UpdateFranchiseInput,
   UpdateGenreInput,
   UpdateMovieInput,
+  VideoSourceDto,
 } from '@moviehub/shared';
 import { apiClient } from '@/lib/api-client';
 
@@ -45,6 +51,15 @@ export const franchiseKeys = {
   list: (params?: { page?: number; limit?: number; search?: string }) =>
     [...franchiseKeys.lists(), params ?? {}] as const,
   detail: (slug: string) => [...franchiseKeys.all, 'detail', slug] as const,
+};
+
+export const videoSourceKeys = {
+  all: ['video-sources'] as const,
+  adminByEpisode: (episodeId: string) => [...videoSourceKeys.all, 'admin', episodeId] as const,
+};
+
+export const tmdbKeys = {
+  search: (query: string, type?: 'movie' | 'tv') => ['tmdb', 'search', query, type ?? 'all'] as const,
 };
 
 function buildQueryString(params: Record<string, unknown>): string {
@@ -171,6 +186,49 @@ export const moviesApi = {
   },
   deleteEpisode: async (id: string) => {
     const res = await apiClient.delete<{ deleted: boolean }>(`/admin/episodes/${id}`);
+    return res.data;
+  },
+
+  searchTmdb: async (query: string, type?: 'movie' | 'tv') => {
+    const res = await apiClient.get<TmdbSearchResultDto[]>(
+      `/admin/movies/tmdb/search${buildQueryString({ query, type })}`,
+    );
+    return res.data;
+  },
+  importFromTmdb: async (input: ImportTmdbMovieInput) => {
+    const res = await apiClient.post<MovieDetailDto>(
+      '/admin/movies/import-tmdb',
+      cleanEmptyStrings(input),
+    );
+    return res.data;
+  },
+
+  getAdminEpisodeSources: async (episodeId: string) => {
+    const res = await apiClient.get<VideoSourceDto[]>(`/admin/episodes/${episodeId}/sources`);
+    return res.data;
+  },
+  createVideoSource: async (episodeId: string, input: CreateVideoSourceInput) => {
+    const res = await apiClient.post<VideoSourceDto>(
+      `/admin/episodes/${episodeId}/sources`,
+      input,
+    );
+    return res.data;
+  },
+  deleteVideoSource: async (sourceId: string) => {
+    const res = await apiClient.delete<{ deleted: boolean }>(`/admin/video-sources/${sourceId}`);
+    return res.data;
+  },
+  createCloudflareUploadUrl: async (episodeId: string, input: CreateCloudflareUploadInput) => {
+    const res = await apiClient.post<CloudflareUploadInitDto>(
+      `/admin/episodes/${episodeId}/sources/cloudflare/upload-url`,
+      input,
+    );
+    return res.data;
+  },
+  syncCloudflareSource: async (sourceId: string) => {
+    const res = await apiClient.post<VideoSourceDto>(
+      `/admin/video-sources/${sourceId}/sync-cloudflare`,
+    );
     return res.data;
   },
 };

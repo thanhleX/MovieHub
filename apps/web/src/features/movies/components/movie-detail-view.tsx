@@ -206,6 +206,29 @@ export function MovieDetailView({ slug }: { slug: string }) {
         </CardContent>
       </Card>
 
+      {/* Diễn viên (nếu có từ TMDB) */}
+      {movie.cast && movie.cast.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Diễn viên</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              {movie.cast.map((actor, idx) => (
+                <div key={`${actor.name}-${idx}`} className="rounded-lg border p-2.5 text-sm">
+                  <div className="line-clamp-1 font-medium">{actor.name}</div>
+                  {actor.character ? (
+                    <div className="line-clamp-1 text-xs text-muted-foreground">
+                      {actor.character}
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {/* Khu vực mở rộng Phase 4 */}
       <Card>
         <CardHeader>

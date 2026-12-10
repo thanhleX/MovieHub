@@ -1,16 +1,26 @@
 'use client';
 
 import {
+  CreateCloudflareUploadInput,
   CreateEpisodeInput,
   CreateMovieInput,
   CreateSeasonInput,
+  CreateVideoSourceInput,
+  ImportTmdbMovieInput,
   MovieFilterQueryInput,
   UpdateMovieInput,
 } from '@moviehub/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ApiClientError } from '@/lib/api-client';
-import { franchiseKeys, genreKeys, movieKeys, moviesApi } from '../api/movies.api';
+import {
+  franchiseKeys,
+  genreKeys,
+  movieKeys,
+  moviesApi,
+  tmdbKeys,
+  videoSourceKeys,
+} from '../api/movies.api';
 
 function getErrMsg(err: unknown, fallback: string) {
   if (err instanceof ApiClientError) return err.message;
@@ -218,5 +228,86 @@ export function useDeleteEpisodeMutation(movieId: string) {
       toast.success('Đã xóa tập phim');
     },
     onError: (err) => toast.error(getErrMsg(err, 'Xóa tập phim thất bại')),
+  });
+}
+
+export function useTmdbSearchQuery(query: string, type?: 'movie' | 'tv') {
+  return useQuery({
+    queryKey: tmdbKeys.search(query, type),
+    queryFn: () => moviesApi.searchTmdb(query, type),
+    enabled: query.trim().length >= 2,
+    retry: false,
+  });
+}
+
+export function useImportTmdbMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ImportTmdbMovieInput) => moviesApi.importFromTmdb(input),
+    onSuccess: (movie) => {
+      qc.invalidateQueries({ queryKey: movieKeys.all });
+      qc.invalidateQueries({ queryKey: genreKeys.all });
+      toast.success(`Đã import "${movie.title}" từ TMDB`);
+    },
+    onError: (err) => toast.error(getErrMsg(err, 'Import TMDB thất bại')),
+  });
+}
+
+export function useAdminEpisodeSourcesQuery(episodeId: string | null) {
+  return useQuery({
+    queryKey: videoSourceKeys.adminByEpisode(episodeId ?? ''),
+    queryFn: () => moviesApi.getAdminEpisodeSources(episodeId!),
+    enabled: Boolean(episodeId),
+  });
+}
+
+export function useCreateVideoSourceMutation(episodeId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateVideoSourceInput) => moviesApi.createVideoSource(episodeId, input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: videoSourceKeys.adminByEpisode(episodeId) });
+      qc.invalidateQueries({ queryKey: movieKeys.details() });
+      toast.success('Đã thêm nguồn phát');
+    },
+    onError: (err) => toast.error(getErrMsg(err, 'Thêm nguồn phát thất bại')),
+  });
+}
+
+export function useDeleteVideoSourceMutation(episodeId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sourceId: string) => moviesApi.deleteVideoSource(sourceId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: videoSourceKeys.adminByEpisode(episodeId) });
+      qc.invalidateQueries({ queryKey: movieKeys.details() });
+      toast.success('Đã xóa nguồn phát');
+    },
+    onError: (err) => toast.error(getErrMsg(err, 'Xóa nguồn phát thất bại')),
+  });
+}
+
+export function useCreateCloudflareUploadMutation(episodeId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateCloudflareUploadInput) =>
+      moviesApi.createCloudflareUploadUrl(episodeId, input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: videoSourceKeys.adminByEpisode(episodeId) });
+    },
+    onError: (err) => toast.error(getErrMsg(err, 'Không thể tạo Cloudflare upload URL')),
+  });
+}
+
+export function useSyncCloudflareMutation(episodeId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sourceId: string) => moviesApi.syncCloudflareSource(sourceId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: videoSourceKeys.adminByEpisode(episodeId) });
+      qc.invalidateQueries({ queryKey: movieKeys.details() });
+      toast.success('Đã cập nhật trạng thái Cloudflare Stream');
+    },
+    onError: (err) => toast.error(getErrMsg(err, 'Đồng bộ trạng thái thất bại')),
   });
 }

@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { ErrorCode, MovieType } from '@moviehub/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { MOVIE_METADATA_PROVIDER } from '../../providers/movie-metadata/movie-metadata.provider.interface';
 import { MoviesService } from './movies.service';
 
 describe('MoviesService', () => {
@@ -21,6 +22,8 @@ describe('MoviesService', () => {
     },
     genre: {
       count: jest.fn(),
+      findFirst: jest.fn(),
+      create: jest.fn(),
     },
     movieGenre: {
       deleteMany: jest.fn(),
@@ -28,10 +31,19 @@ describe('MoviesService', () => {
     $transaction: jest.fn(),
   };
 
+  const metadataProviderMock = {
+    search: jest.fn(),
+    getMovieDetails: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
     const moduleRef = await Test.createTestingModule({
-      providers: [MoviesService, { provide: PrismaService, useValue: prismaMock }],
+      providers: [
+        MoviesService,
+        { provide: PrismaService, useValue: prismaMock },
+        { provide: MOVIE_METADATA_PROVIDER, useValue: metadataProviderMock },
+      ],
     }).compile();
 
     moviesService = moduleRef.get(MoviesService);

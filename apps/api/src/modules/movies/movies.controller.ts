@@ -14,7 +14,9 @@ import { Public, ResponseMessage, Roles } from '../../common/decorators/metadata
 import {
   AdminMovieFilterQueryDto,
   CreateMovieDto,
+  ImportTmdbMovieDto,
   MovieFilterQueryDto,
+  TmdbSearchQueryDto,
   UpdateMovieDto,
 } from './dto/movies.dto';
 import { MoviesService } from './movies.service';
@@ -43,6 +45,23 @@ export class MoviesController {
   @ApiOperation({ summary: 'Chi tiết phim / series theo slug' })
   findBySlug(@Param('slug') slug: string) {
     return this.moviesService.findBySlugPublic(slug);
+  }
+
+  @ApiBearerAuth()
+  @Roles(Role.ADMIN)
+  @Get('admin/movies/tmdb/search')
+  @ApiOperation({ summary: 'Tìm kiếm phim trên TMDB để chuẩn bị import (Admin)' })
+  searchTmdb(@Query() query: TmdbSearchQueryDto) {
+    return this.moviesService.searchTmdb(query);
+  }
+
+  @ApiBearerAuth()
+  @Roles(Role.ADMIN)
+  @Post('admin/movies/import-tmdb')
+  @ApiOperation({ summary: 'Import metadata phim từ TMDB theo tmdbId (Admin)' })
+  @ResponseMessage('Import phim từ TMDB thành công')
+  importFromTmdb(@Body() dto: ImportTmdbMovieDto) {
+    return this.moviesService.importFromTmdb(dto);
   }
 
   @ApiBearerAuth()

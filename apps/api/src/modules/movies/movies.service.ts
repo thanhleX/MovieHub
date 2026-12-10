@@ -1,10 +1,11 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   ErrorCode,
   MovieCastMember,
   MovieDetailDto,
   MovieSummaryDto,
+  MovieType,
 } from '@moviehub/shared';
 import { randomBytes } from 'crypto';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -12,9 +13,15 @@ import { buildPaginationMeta, getPaginationSkipTake } from '../../common/paginat
 import { slugify } from '../../common/utils/slug.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
+  MOVIE_METADATA_PROVIDER,
+  MovieMetadataProvider,
+} from '../../providers/movie-metadata/movie-metadata.provider.interface';
+import {
   AdminMovieFilterQueryDto,
   CreateMovieDto,
+  ImportTmdbMovieDto,
   MovieFilterQueryDto,
+  TmdbSearchQueryDto,
   UpdateMovieDto,
 } from './dto/movies.dto';
 import { mapMovieToSummary } from './movie.mapper';
@@ -26,7 +33,104 @@ const summaryInclude = {
 
 @Injectable()
 export class MoviesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(MOVIE_METADATA_PROVIDER)
+    private readonly metadataProvider: MovieMetadataProvider,
+  ) {}
+
+  async searchTmdb(query: TmdbSearchQueryDto) {
+    return this.metadataProvider.search(query.query.trim(), query.type);
+  }
+
+  async importFromTmdb(dto: ImportTmdbMovieDto): Promise<MovieDetailDto> {
+    const existingByTmdb = await this.prisma.movie.findUnique({
+      where: { tmdbId: dto.tmdbId },
+      select: { id: true, title: true },
+    });
+    if (existingByTmdb) {
+      throw new AppException(
+        ErrorCode.CONFLICT,
+        `Phim "${existingByTmdb.title}" đã được import từ TMDB trước đó`,
+        HttpStatus.CONFLICT,
+      );
+    }
+
+    if (dto.franchiseId) {
+      await this.ensureFranchiseExists(dto.franchiseId);
+    }
+
+    const metadata = await this.metadataProvider.getMovieDetails(dto.tmdbId, dto.mediaType);
+    const genreIds: string[] = [];
+
+    for (const g of metadata.genres) {
+      const slug = slugify(g.name) || `tmdb-genre-${g.tmdbId}`;
+      const existingGenre = await this.prisma.genre.findFirst({
+        where: { OR: [{ tmdbId: g.tmdbId }, { slug }] },
+        select: { id: true },
+      });
+
+      if (existingGenre) {
+        genreIds.push(existingGenre.id);
+      } else {
+        const createdGenre = await this.prisma.genre.create({
+          data: { name: g.name, slug, tmdbId: g.tmdbId },
+          select: { id: true },
+        });
+        genreIds.push(createdGenre.id);
+      }
+    }
+
+    const baseSlug = slugify(
+      metadata.releaseYear ? `${metadata.title}-${metadata.releaseYear}` : metadata.title,
+    );
+    const slug = await this.resolveUniqueSlug(baseSlug);
+    const movieType = dto.mediaType === 'tv' ? MovieType.SERIES : MovieType.MOVIE;
+
+    const created = await this.prisma.movie.create({
+      data: {
+        tmdbId: metadata.tmdbId,
+        type: movieType,
+        title: metadata.title,
+        originalTitle: metadata.originalTitle ?? null,
+        slug,
+        overview: metadata.overview ?? null,
+        posterUrl: metadata.posterUrl ?? null,
+        backdropUrl: metadata.backdropUrl ?? null,
+        trailerUrl: metadata.trailerUrl ?? null,
+        releaseYear: metadata.releaseYear ?? null,
+        durationMins: metadata.durationMins ?? null,
+        country: metadata.country ?? null,
+        cast: metadata.cast as unknown as Prisma.InputJsonValue,
+        franchiseId: dto.franchiseId?.trim() || null,
+        franchiseOrder: dto.franchiseOrder ?? null,
+        isFeatured: dto.isFeatured ?? false,
+        isPublished: dto.isPublished ?? true,
+        ...(genreIds.length > 0
+          ? { genres: { create: genreIds.map((genreId) => ({ genreId })) } }
+          : {}),
+        ...(movieType === MovieType.MOVIE
+          ? {
+              episodes: {
+                create: {
+                  episodeNumber: 1,
+                  title: 'Full Movie',
+                  slug: 'full-movie',
+                  durationMins: metadata.durationMins ?? null,
+                },
+              },
+            }
+          : {}),
+      },
+      include: {
+        ...summaryInclude,
+        seasons: { include: { episodes: true } },
+        episodes: true,
+      },
+    });
+
+    return this.mapDetail(created);
+  }
 
   async listPublic(query: MovieFilterQueryDto) {
     return this.queryMovies({ isPublished: true }, query);

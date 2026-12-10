@@ -1,4 +1,4 @@
-import { MovieType, VideoSourceType } from '../enums';
+import { CloudflareVideoStatus, MovieType, VideoSourceType } from '../enums';
 
 export interface GenreDto {
   id: string;
@@ -85,9 +85,26 @@ export interface VideoSourceDto {
   label: string;
   type: VideoSourceType;
   url: string | null;
+  playbackUrl?: string | null;
   cloudflareVideoUid: string | null;
+  cloudflareStatus?: CloudflareVideoStatus | null;
   isActive: boolean;
   sortOrder: number;
+}
+
+export interface TmdbSearchResultDto {
+  tmdbId: number;
+  title: string;
+  originalTitle?: string;
+  releaseYear?: number;
+  posterUrl?: string;
+  mediaType: 'movie' | 'tv';
+}
+
+export interface CloudflareUploadInitDto {
+  source: VideoSourceDto;
+  uploadUrl: string;
+  uid: string;
 }
 
 export interface EpisodeDetailDto extends EpisodeSummaryDto {

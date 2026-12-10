@@ -8,7 +8,8 @@ import {
   createEpisodeSchema,
   createSeasonSchema,
 } from '@moviehub/shared';
-import { Trash2 } from 'lucide-react';
+import { Film, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -36,6 +37,7 @@ import {
   useDeleteEpisodeMutation,
   useDeleteSeasonMutation,
 } from '@/features/movies/hooks/use-movies';
+import { AdminVideoSourcesDialog } from './admin-video-sources-dialog';
 
 export function AdminSeasonsEpisodesDialog({
   movieId,
@@ -44,6 +46,9 @@ export function AdminSeasonsEpisodesDialog({
   movieId: string | null;
   onClose: () => void;
 }) {
+  const [selectedEpisode, setSelectedEpisode] = useState<{ id: string; title: string } | null>(
+    null,
+  );
   const detailQuery = useAdminMovieDetailQuery(movieId);
   const movie = detailQuery.data;
 
@@ -277,14 +282,24 @@ export function AdminSeasonsEpisodesDialog({
                         <span className="font-medium">{ep.title}</span>
                         <span className="text-xs text-muted-foreground">/{ep.slug}</span>
                       </div>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7 text-destructive"
-                        onClick={() => deleteEpisode.mutate(ep.id)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setSelectedEpisode({ id: ep.id, title: ep.title })}
+                        >
+                          <Film className="h-3.5 w-3.5" />
+                          Nguồn phát
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-destructive"
+                          onClick={() => deleteEpisode.mutate(ep.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </div>
                   ))
                 )}
@@ -293,6 +308,12 @@ export function AdminSeasonsEpisodesDialog({
           </div>
         )}
       </DialogContent>
+
+      <AdminVideoSourcesDialog
+        episodeId={selectedEpisode?.id ?? null}
+        episodeTitle={selectedEpisode?.title ?? ''}
+        onClose={() => setSelectedEpisode(null)}
+      />
     </Dialog>
   );
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MovieType } from '../enums';
+import { MovieType, VideoSourceType } from '../enums';
 
 export const createGenreSchema = z.object({
   name: z.string().trim().min(2, 'Tên thể loại tối thiểu 2 ký tự').max(50),
@@ -96,6 +96,28 @@ export const createEpisodeSchema = z.object({
 
 export const updateEpisodeSchema = createEpisodeSchema.partial();
 
+export const createVideoSourceSchema = z.object({
+  label: z.string().trim().min(1, 'Vui lòng nhập tên nguồn phát').max(60),
+  type: z.enum([VideoSourceType.EMBED, VideoSourceType.EXTERNAL_URL]),
+  url: z.string().trim().url('URL nguồn phát không hợp lệ'),
+  sortOrder: z.number().int().min(0).max(100),
+  isActive: z.boolean(),
+});
+
+export const createCloudflareUploadSchema = z.object({
+  label: z.string().trim().min(1, 'Vui lòng nhập tên nguồn phát').max(60),
+  maxDurationSeconds: z.number().int().min(60).max(21600).optional(),
+});
+
+export const importTmdbMovieSchema = z.object({
+  tmdbId: z.number().int().positive(),
+  mediaType: z.enum(['movie', 'tv']),
+  franchiseId: z.string().optional().or(z.literal('')),
+  franchiseOrder: z.number().int().min(1).optional(),
+  isFeatured: z.boolean(),
+  isPublished: z.boolean(),
+});
+
 export type CreateGenreInput = z.infer<typeof createGenreSchema>;
 export type UpdateGenreInput = z.infer<typeof updateGenreSchema>;
 export type CreateFranchiseInput = z.infer<typeof createFranchiseSchema>;
@@ -107,3 +129,6 @@ export type CreateSeasonInput = z.infer<typeof createSeasonSchema>;
 export type UpdateSeasonInput = z.infer<typeof updateSeasonSchema>;
 export type CreateEpisodeInput = z.infer<typeof createEpisodeSchema>;
 export type UpdateEpisodeInput = z.infer<typeof updateEpisodeSchema>;
+export type CreateVideoSourceInput = z.infer<typeof createVideoSourceSchema>;
+export type CreateCloudflareUploadInput = z.infer<typeof createCloudflareUploadSchema>;
+export type ImportTmdbMovieInput = z.infer<typeof importTmdbMovieSchema>;

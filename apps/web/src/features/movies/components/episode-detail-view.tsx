@@ -1,8 +1,8 @@
 'use client';
 
-import { ChevronRight, PlayCircle } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import { Badge } from '@/components/ui/badge';
+import { VideoPlayer } from '@/components/player/video-player';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -64,31 +64,11 @@ export function EpisodeDetailView({
         <span className="font-medium text-foreground">{episode.title}</span>
       </nav>
 
-      {/* Khung Player sẵn sàng cho Phase 3 */}
-      <Card className="overflow-hidden">
-        <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 bg-zinc-950 p-6 text-center text-zinc-200">
-          <PlayCircle className="h-14 w-14 text-primary" />
-          <div className="space-y-1">
-            <h2 className="text-lg font-semibold">{episode.title}</h2>
-            <p className="text-xs text-zinc-400">
-              Trình phát HLS.js / Embed / Cloudflare Stream sẽ được tích hợp ở Phase 3.
-            </p>
-          </div>
-          {episode.videoSources.length > 0 ? (
-            <div className="flex flex-wrap justify-center gap-2 pt-2">
-              {episode.videoSources.map((src) => (
-                <Badge key={src.id} variant="secondary">
-                  {src.label} ({src.type})
-                </Badge>
-              ))}
-            </div>
-          ) : (
-            <Badge variant="outline" className="border-zinc-700 text-zinc-400">
-              Chưa có nguồn phát
-            </Badge>
-          )}
-        </div>
-      </Card>
+      <VideoPlayer
+        sources={episode.videoSources}
+        title={`${episode.movie.title} - ${episode.title}`}
+        posterUrl={episode.thumbnailUrl ?? episode.movie.posterUrl}
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">

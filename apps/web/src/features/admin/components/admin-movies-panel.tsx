@@ -7,7 +7,7 @@ import {
   MovieType,
   createMovieSchema,
 } from '@moviehub/shared';
-import { ListVideo, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Download, ListVideo, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Badge } from '@/components/ui/badge';
@@ -40,9 +40,11 @@ import {
   useUpdateMovieMutation,
 } from '@/features/movies/hooks/use-movies';
 import { AdminSeasonsEpisodesDialog } from './admin-seasons-episodes-dialog';
+import { AdminTmdbImportDialog } from './admin-tmdb-import-dialog';
 
 export function AdminMoviesPanel() {
   const [formOpen, setFormOpen] = useState(false);
+  const [tmdbOpen, setTmdbOpen] = useState(false);
   const [editingMovie, setEditingMovie] = useState<MovieSummaryDto | null>(null);
   const [manageEpisodesMovieId, setManageEpisodesMovieId] = useState<string | null>(null);
 
@@ -144,10 +146,16 @@ export function AdminMoviesPanel() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="text-lg">Quản lý Phim &amp; Series</CardTitle>
-          <Button size="sm" onClick={openCreate}>
-            <Plus className="h-4 w-4" />
-            Thêm Phim mới
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setTmdbOpen(true)}>
+              <Download className="h-4 w-4" />
+              Import TMDB
+            </Button>
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              Thêm Phim mới
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           {moviesQuery.isLoading ? (
@@ -442,6 +450,8 @@ export function AdminMoviesPanel() {
         movieId={manageEpisodesMovieId}
         onClose={() => setManageEpisodesMovieId(null)}
       />
+
+      <AdminTmdbImportDialog open={tmdbOpen} onOpenChange={setTmdbOpen} />
     </>
   );
 }

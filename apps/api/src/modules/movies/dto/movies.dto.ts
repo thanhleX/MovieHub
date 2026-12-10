@@ -164,3 +164,51 @@ export class AdminMovieFilterQueryDto extends MovieFilterQueryDto {
   @IsBoolean()
   isPublished?: boolean;
 }
+
+export class TmdbSearchQueryDto {
+  @ApiProperty({ example: 'Interstellar' })
+  @IsString()
+  @MinLength(1)
+  query!: string;
+
+  @ApiPropertyOptional({ enum: ['movie', 'tv'] })
+  @IsOptional()
+  @IsEnum(['movie', 'tv'])
+  type?: 'movie' | 'tv';
+}
+
+export class ImportTmdbMovieDto {
+  @ApiProperty({ example: 157336 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  tmdbId!: number;
+
+  @ApiProperty({ enum: ['movie', 'tv'], default: 'movie' })
+  @IsEnum(['movie', 'tv'])
+  mediaType: 'movie' | 'tv' = 'movie';
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  franchiseId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  franchiseOrder?: number;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  isFeatured?: boolean;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  isPublished?: boolean;
+}
