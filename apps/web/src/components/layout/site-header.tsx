@@ -30,8 +30,11 @@ export function SiteHeader() {
             <span className="text-lg">MovieHub</span>
           </Link>
           <nav className="hidden items-center gap-4 text-sm text-muted-foreground md:flex">
-            <Link href="/" className="transition-colors hover:text-foreground">
-              Phim &amp; Series
+            <Link href="/movies" className="transition-colors hover:text-foreground">
+              Kho Phim
+            </Link>
+            <Link href="/franchises" className="transition-colors hover:text-foreground">
+              Franchise
             </Link>
             <Link
               href="/#forum"
