@@ -1,23 +1,16 @@
 'use client';
 
-import { Role } from '@moviehub/shared';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { AuthUser } from '@moviehub/shared';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { authApi } from '@/features/auth/api/auth.api';
 import { setAccessToken } from '@/lib/api-client';
-
-export interface AuthUser {
-  id: string;
-  email: string;
-  username: string;
-  displayName: string;
-  avatarUrl?: string | null;
-  role: Role;
-  isEmailVerified: boolean;
-}
 
 interface AuthContextValue {
   user: AuthUser | null;
+  isLoading: boolean;
   isAuthenticated: boolean;
   setSession: (user: AuthUser | null, token: string | null) => void;
+  updateUser: (user: AuthUser) => void;
   clearSession: () => void;
 }
 
@@ -25,23 +18,55 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const setSession = (nextUser: AuthUser | null, token: string | null) => {
+  useEffect(() => {
+    let active = true;
+    authApi
+      .refresh()
+      .then((data) => {
+        if (!active) return;
+        setUser(data.user);
+        setAccessToken(data.accessToken);
+      })
+      .catch(() => {
+        if (!active) return;
+        setUser(null);
+        setAccessToken(null);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const setSession = useCallback((nextUser: AuthUser | null, token: string | null) => {
     setUser(nextUser);
-    setAccessToken(token);
-  };
+    if (token !== null) {
+      setAccessToken(token);
+    }
+  }, []);
 
-  const clearSession = () => {
+  const updateUser = useCallback((nextUser: AuthUser) => {
+    setUser(nextUser);
+  }, []);
+
+  const clearSession = useCallback(() => {
     setUser(null);
     setAccessToken(null);
-  };
+  }, []);
 
   return (
     <AuthContext.Provider
       value={{
         user,
+        isLoading,
         isAuthenticated: Boolean(user),
         setSession,
+        updateUser,
         clearSession,
       }}
     >

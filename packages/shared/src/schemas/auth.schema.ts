@@ -48,6 +48,16 @@ export const resetPasswordSchema = z.object({
     .max(72, 'Mật khẩu mới tối đa 72 ký tự'),
 });
 
+export const updateProfileSchema = z.object({
+  displayName: z
+    .string()
+    .trim()
+    .min(2, 'Tên hiển thị phải có ít nhất 2 ký tự')
+    .max(50, 'Tên hiển thị tối đa 50 ký tự')
+    .optional(),
+  avatarUrl: z.string().trim().url('URL ảnh đại diện không hợp lệ').nullable().optional(),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
@@ -55,3 +65,4 @@ export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
